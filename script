@@ -1,0 +1,369 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- ================== SETTINGS ==================
+local TOGGLE_KEY = Enum.KeyCode.Q
+local ASSIST_STRENGTH = 0.06
+local MAX_RANGE = 500
+local BaseSpeed = 16
+
+local enabled = false
+local lockedTarget = nil
+
+-- ================== ESP SETTINGS ==================
+local ESP_ENABLED = true
+local ESP_COLOR = Color3.fromRGB(0, 255, 0)
+
+-- ================== GUI ==================
+local ScreenGui = Instance.new("ScreenGui", PlayerGui)
+ScreenGui.Name = "MainUI"
+
+-- ================== TOP BAR (for dragging) ==================
+local TopBar = Instance.new("Frame", ScreenGui)
+TopBar.Size = UDim2.new(0, 260, 0, 30)
+TopBar.Position = UDim2.new(0, 20, 0, 20)
+TopBar.BackgroundColor3 = Color3.fromRGB(40,40,40)
+TopBar.BorderSizePixel = 0
+
+local TopBarLabel = Instance.new("TextLabel", TopBar)
+TopBarLabel.Size = UDim2.new(1,0,1,0)
+TopBarLabel.BackgroundTransparency = 1
+TopBarLabel.Text = "Main GUI"
+TopBarLabel.TextColor3 = Color3.fromRGB(255,255,255)
+TopBarLabel.Font = Enum.Font.GothamBold
+TopBarLabel.TextScaled = true
+
+-- ================== DRAGGING LOGIC ==================
+local Dragging = false
+local DragInput, MousePos, FramePos
+
+local function update(input)
+	local delta = input.Position - MousePos
+	ScreenGui.Position = UDim2.new(FramePos.X.Scale, FramePos.X.Offset + delta.X,
+		FramePos.Y.Scale, FramePos.Y.Offset + delta.Y)
+end
+
+TopBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		Dragging = true
+		MousePos = input.Position
+		FramePos = ScreenGui.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				Dragging = false
+			end
+		end)
+	end
+end)
+
+TopBar.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		DragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == DragInput and Dragging then
+		update(input)
+	end
+end)
+
+-- ================== Status Text ==================
+local StatusText = Instance.new("TextLabel", ScreenGui)
+StatusText.Size = UDim2.new(0, 260, 0, 30)
+StatusText.Position = UDim2.new(0, 20, 0, 55)
+StatusText.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+StatusText.BackgroundTransparency = 0.2
+StatusText.TextColor3 = Color3.fromRGB(255, 0, 0)
+StatusText.TextScaled = true
+StatusText.Font = Enum.Font.GothamBold
+StatusText.Text = "Aimbot: DISABLED"
+StatusText.BorderSizePixel = 0
+
+-- ================== ESP Frame ==================
+local ESPFrame = Instance.new("Frame", ScreenGui)
+ESPFrame.Size = UDim2.new(0, 220, 0, 320)
+ESPFrame.Position = UDim2.new(0, 20, 0, 90)
+ESPFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+ESPFrame.BorderSizePixel = 0
+
+local Title = Instance.new("TextLabel", ESPFrame)
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundTransparency = 1
+Title.Text = "ESP CONTROLS"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextScaled = true
+
+local function makeButton(text, posY, color)
+	local btn = Instance.new("TextButton", ESPFrame)
+	btn.Size = UDim2.new(0.9, 0, 0, 35)
+	btn.Position = UDim2.new(0.05, 0, 0, posY)
+	btn.Text = text
+	btn.TextScaled = true
+	btn.Font = Enum.Font.Gotham
+	btn.BackgroundColor3 = color
+	btn.TextColor3 = Color3.fromRGB(0, 0, 0)
+	return btn
+end
+
+-- ================== ESP BUTTONS ==================
+local ESPToggle = makeButton("ESP: ON", 40, Color3.fromRGB(0,200,0))
+local RedBtn = makeButton("Red", 80, Color3.fromRGB(255,0,0))
+local GreenBtn = makeButton("Green", 120, Color3.fromRGB(0,255,0))
+local BlueBtn = makeButton("Blue", 160, Color3.fromRGB(0,150,255))
+local YellowBtn = makeButton("Yellow", 200, Color3.fromRGB(255,255,0))
+
+-- ================== SPEED & INF JUMP ==================
+local SpeedMultiplier = 1
+local InfiniteJumpEnabled = true
+
+local SpeedUpBtn = makeButton("Speed + (1x)", 240, Color3.fromRGB(200,0,0))
+local ResetSpeedBtn = makeButton("Reset Speed", 280, Color3.fromRGB(200,0,0))
+local InfJumpBtn = makeButton("Inf Jump: ON", 320, Color3.fromRGB(120,200,255))
+
+local function applySpeed()
+	local char = LocalPlayer.Character
+	if char then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = BaseSpeed * SpeedMultiplier
+		end
+	end
+end
+
+SpeedUpBtn.MouseButton1Click:Connect(function()
+	SpeedMultiplier += 1
+	applySpeed()
+	SpeedUpBtn.Text = "Speed + (" .. SpeedMultiplier .. "x)"
+end)
+
+ResetSpeedBtn.MouseButton1Click:Connect(function()
+	SpeedMultiplier = 1
+	applySpeed()
+	SpeedUpBtn.Text = "Speed + (1x)"
+end)
+
+InfJumpBtn.MouseButton1Click:Connect(function()
+	InfiniteJumpEnabled = not InfiniteJumpEnabled
+	InfJumpBtn.Text = InfiniteJumpEnabled and "Inf Jump: ON" or "Inf Jump: OFF"
+	InfJumpBtn.BackgroundColor3 = InfiniteJumpEnabled and Color3.fromRGB(120,200,255) or Color3.fromRGB(200,0,0)
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if InfiniteJumpEnabled then
+		local char = LocalPlayer.Character
+		if char then
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end
+	end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+	task.wait(0.5)
+	applySpeed()
+end)
+
+-- ================== AIMBOT BUTTON ==================
+local AimbotBtn = makeButton("Aimbot: OFF", 360, Color3.fromRGB(200,0,0))
+
+local function updateAimbotUI()
+	if enabled then
+		StatusText.Text = "Aimbot: ENABLED"
+		StatusText.TextColor3 = Color3.fromRGB(0, 255, 0)
+		AimbotBtn.Text = "Aimbot: ON"
+		AimbotBtn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+	else
+		StatusText.Text = "Aimbot: DISABLED"
+		StatusText.TextColor3 = Color3.fromRGB(255,0,0)
+		AimbotBtn.Text = "Aimbot: OFF"
+		AimbotBtn.BackgroundColor3 = Color3.fromRGB(200,0,0)
+	end
+end
+
+AimbotBtn.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	if enabled then
+		lockedTarget = getNewTarget()
+	else
+		lockedTarget = nil
+	end
+	updateAimbotUI()
+end)
+
+-- ================== MINIMIZE BUTTON ==================
+local MinimizeBtn = Instance.new("TextButton", ScreenGui)
+MinimizeBtn.Size = UDim2.new(0, 100, 0, 30)
+MinimizeBtn.Position = UDim2.new(0, 20, 0, 500)
+MinimizeBtn.BackgroundColor3 = Color3.fromRGB(100,100,100)
+MinimizeBtn.TextColor3 = Color3.fromRGB(255,255,255)
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.TextScaled = true
+MinimizeBtn.Text = "Minimize"
+
+local guiVisible = true
+MinimizeBtn.MouseButton1Click:Connect(function()
+	guiVisible = not guiVisible
+	ESPFrame.Visible = guiVisible
+	SpeedUpBtn.Visible = guiVisible
+	ResetSpeedBtn.Visible = guiVisible
+	InfJumpBtn.Visible = guiVisible
+	AimbotBtn.Visible = guiVisible
+	SliderFrame.Visible = guiVisible
+	-- Keep the Minimize button visible at all times
+	MinimizeBtn.Text = guiVisible and "Minimize" or "Restore"
+end)
+
+-- ================== AIMBOT STRENGTH SLIDER ==================
+local SliderFrame = Instance.new("Frame", ScreenGui)
+SliderFrame.Size = UDim2.new(0, 200, 0, 40)
+SliderFrame.Position = UDim2.new(0, 20, 0, 550)
+SliderFrame.BackgroundColor3 = Color3.fromRGB(50,50,50)
+SliderFrame.BorderSizePixel = 0
+
+local SliderLabel = Instance.new("TextLabel", SliderFrame)
+SliderLabel.Size = UDim2.new(1,-10,1,0)
+SliderLabel.Position = UDim2.new(0,5,0,0)
+SliderLabel.BackgroundTransparency = 1
+SliderLabel.Text = "Aimbot Strength: " .. math.floor(ASSIST_STRENGTH*100) .. "%"
+SliderLabel.TextColor3 = Color3.fromRGB(255,255,255)
+SliderLabel.Font = Enum.Font.Gotham
+SliderLabel.TextScaled = true
+SliderLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+local SliderBtn = Instance.new("TextButton", SliderFrame)
+SliderBtn.Size = UDim2.new(0,20,1,0)
+SliderBtn.Position = UDim2.new(ASSIST_STRENGTH,0,0,0)
+SliderBtn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+SliderBtn.BorderSizePixel = 0
+SliderBtn.Text = ""
+
+local draggingSlider = false
+SliderBtn.MouseButton1Down:Connect(function() draggingSlider = true end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then draggingSlider = false end
+end)
+UserInputService.InputChanged:Connect(function(input)
+	if draggingSlider and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local mouse = UserInputService:GetMouseLocation()
+		local offset = mouse.X - SliderFrame.AbsolutePosition.X
+		offset = math.clamp(offset,0,SliderFrame.AbsoluteSize.X)
+		local ratio = offset / SliderFrame.AbsoluteSize.X
+		ASSIST_STRENGTH = ratio
+		SliderBtn.Position = UDim2.new(ratio,0,0,0)
+		SliderLabel.Text = "Aimbot Strength: " .. math.floor(ASSIST_STRENGTH*100) .. "%"
+	end
+end)
+
+-- ================== ESP LOGIC ==================
+local function highlightCharacter(character)
+	if not ESP_ENABLED then return end
+	if character:FindFirstChild("PlayerHighlight") then return end
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "PlayerHighlight"
+	highlight.FillColor = ESP_COLOR
+	highlight.OutlineColor = Color3.fromRGB(255,255,255)
+	highlight.FillTransparency = 0.5
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Adornee = character
+	highlight.Parent = character
+end
+
+local function removeHighlight(character)
+	local h = character:FindFirstChild("PlayerHighlight")
+	if h then h:Destroy() end
+end
+
+local function updateAllESP()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character then
+			if ESP_ENABLED then
+				highlightCharacter(plr.Character)
+			else
+				removeHighlight(plr.Character)
+			end
+		end
+	end
+end
+
+local function setupPlayer(player)
+	if player.Character then
+		highlightCharacter(player.Character)
+	end
+	player.CharacterAdded:Connect(function(character)
+		task.wait(0.5)
+		if ESP_ENABLED then highlightCharacter(character) end
+	end)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do setupPlayer(p) end
+Players.PlayerAdded:Connect(setupPlayer)
+
+ESPToggle.MouseButton1Click:Connect(function()
+	ESP_ENABLED = not ESP_ENABLED
+	ESPToggle.Text = ESP_ENABLED and "ESP: ON" or "ESP: OFF"
+	ESPToggle.BackgroundColor3 = ESP_ENABLED and Color3.fromRGB(0,200,0) or Color3.fromRGB(200,0,0)
+	updateAllESP()
+end)
+
+local function setESPColor(color)
+	ESP_COLOR = color
+	updateAllESP()
+end
+
+RedBtn.MouseButton1Click:Connect(function() setESPColor(Color3.fromRGB(255,0,0)) end)
+GreenBtn.MouseButton1Click:Connect(function() setESPColor(Color3.fromRGB(0,255,0)) end)
+BlueBtn.MouseButton1Click:Connect(function() setESPColor(Color3.fromRGB(0,150,255)) end)
+YellowBtn.MouseButton1Click:Connect(function() setESPColor(Color3.fromRGB(255,255,0)) end)
+
+-- ================== TARGET FIND ==================
+function getNewTarget()
+	local closest = nil
+	local shortest = math.huge
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+			local head = player.Character.Head
+			local dist = (head.Position - Camera.CFrame.Position).Magnitude
+			if dist < shortest and dist < MAX_RANGE then
+				shortest = dist
+				closest = head
+			end
+		end
+	end
+	return closest
+end
+
+-- ================== AIMBOT RENDER ==================
+RunService.RenderStepped:Connect(function()
+	if not enabled then return end
+	if not lockedTarget or not lockedTarget.Parent or (lockedTarget.Position - Camera.CFrame.Position).Magnitude > MAX_RANGE then
+		lockedTarget = getNewTarget()
+	end
+	if not lockedTarget then return end
+	local currentCF = Camera.CFrame
+	local desiredCF = CFrame.new(currentCF.Position, lockedTarget.Position)
+	Camera.CFrame = currentCF:Lerp(desiredCF, ASSIST_STRENGTH)
+end)
+
+-- ================== TOGGLE KEY ==================
+UserInputService.InputBegan:Connect(function(input,gp)
+	if gp then return end
+	if input.KeyCode == TOGGLE_KEY then
+		enabled = not enabled
+		if enabled then
+			lockedTarget = getNewTarget()
+		else
+			lockedTarget = nil
+		end
+		updateAimbotUI()
+	end
+end)
